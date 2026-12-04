@@ -48,6 +48,7 @@
 
             if (this.prefabs.Count == 0)
             {
+                Random.state = oldState;
                 return base.StartUp(position, iTilemap, go);
             }
 
@@ -55,6 +56,7 @@
 
             if (n == 0)
             {
+                Random.state = oldState;
                 return base.StartUp(position, iTilemap, go);
             }
 
