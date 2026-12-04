@@ -1,6 +1,5 @@
 ﻿namespace Tiles
 {
-    using Sirenix.OdinInspector;
     using UnityEngine;
     using UnityEngine.Tilemaps;
 
@@ -11,9 +10,7 @@
         public int height;
         public ChildTile child;
 
-        [ShowIf("@width != height")]
-        [ValidateInput("@width != height && invertedVersion == null",
-            "Non-square overflow tile must have inverted version")]
+        [Tooltip("Non-square overflow tiles (width != height) must have an inverted version. Cleared automatically when square.")]
         public OverflowTile invertedVersion;
 
         private void OnValidate()

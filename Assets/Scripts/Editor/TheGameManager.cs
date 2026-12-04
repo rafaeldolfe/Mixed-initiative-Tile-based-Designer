@@ -1,162 +1,85 @@
 ﻿using MissionGrammar;
 using ShapeGrammar;
-using Sirenix.OdinInspector;
-using Sirenix.OdinInspector.Editor;
-using Sirenix.Utilities.Editor;
-using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
-public class TheGameManager : OdinMenuEditorWindow
+/// <summary>
+/// Editor window (Tools/Manager) to browse, edit, create and delete mission and space rules.
+/// </summary>
+public class TheGameManager : EditorWindow
 {
-    [OnValueChanged("StateChange")]
-    [LabelText("Manager View")]
-    [LabelWidth(100f)]
-    [EnumToggleButtons]
-    [ShowInInspector]
+    private const float MenuWidth = 220f;
+
     private ManagerState managerState;
 
-    private int enumIndex = 0;
-    private bool treeRebuild = false;
+    private readonly DrawSelected<MissionRuleScriptableObject> drawMissionRules =
+        new DrawSelected<MissionRuleScriptableObject>(Constants.MISSION_RULES_PATH);
 
-    private DrawSelected<MissionRuleScriptableObject> drawMissionRules = new DrawSelected<MissionRuleScriptableObject>();
-    private DrawSelected<SpaceRuleScriptableObject> drawSpaceRules = new DrawSelected<SpaceRuleScriptableObject>();
-
-    private string missionRulesPath = Constants.MISSION_RULES_PATH;
-    private string spaceRulesPath = Constants.SPACE_RULES_PATH;
+    private readonly DrawSelected<SpaceRuleScriptableObject> drawSpaceRules =
+        new DrawSelected<SpaceRuleScriptableObject>(Constants.SPACE_RULES_PATH);
 
     [MenuItem("Tools/Manager")]
     public static void OpenWindow()
     {
-        GetWindow<TheGameManager>().Show();
+        GetWindow<TheGameManager>("The Manager").Show();
     }
 
-    private void StateChange()
+    private IDrawSelected Current =>
+        managerState == ManagerState.missionRules ? (IDrawSelected)drawMissionRules : drawSpaceRules;
+
+    private void OnEnable()
     {
-        treeRebuild = true;
+        drawMissionRules.Refresh();
+        drawSpaceRules.Refresh();
     }
 
-    protected override void Initialize()
+    private void OnDisable()
     {
-        drawMissionRules.SetPath(missionRulesPath);
-        drawSpaceRules.SetPath(spaceRulesPath);
-
-        //drawCheatManager.FindMyObject();
-        //drawDBM.FindMyObject();
+        drawMissionRules.Dispose();
+        drawSpaceRules.Dispose();
     }
 
-    protected override void OnGUI()
+    private void OnProjectChange()
     {
-        if (treeRebuild && Event.current.type == EventType.Layout)
+        drawMissionRules.Refresh();
+        drawSpaceRules.Refresh();
+        Repaint();
+    }
+
+    private void OnGUI()
+    {
+        GUILayout.Space(4f);
+        GUILayout.Label("The Manager", new GUIStyle(EditorStyles.boldLabel)
         {
-            ForceMenuTreeRebuild();
-            treeRebuild = false;
-        }
-        SirenixEditorGUI.Title("The Manager", "Editor tool to aid creation of missions", TextAlignment.Center, true);
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = 14
+        });
+        GUILayout.Label("Editor tool to aid creation of missions", new GUIStyle(EditorStyles.centeredGreyMiniLabel));
         EditorGUILayout.Space();
-        switch (managerState)
-        {
-            case ManagerState.missionRules:
-            case ManagerState.spaceRules:
-                // First run has the DrawEditor give an
-                // index out of bounds error
-                try
-                {
-                    DrawEditor(enumIndex);
-                }
-                catch
-                {
-                }
-                break;
 
-            default:
-                break;
-        }
+        EditorGUILayout.BeginHorizontal();
+        EditorGUILayout.LabelField("Manager View", GUILayout.Width(100f));
+        managerState = (ManagerState)GUILayout.Toolbar((int)managerState,
+            new[] { ObjectNames.NicifyVariableName(ManagerState.missionRules.ToString()),
+                    ObjectNames.NicifyVariableName(ManagerState.spaceRules.ToString()) });
+        EditorGUILayout.EndHorizontal();
         EditorGUILayout.Space();
-        base.OnGUI();
-    }
 
-    protected override void DrawEditors()
-    {
-        switch (managerState)
-        {
-            case ManagerState.missionRules:
-                //DrawEditor(enumIndex);
-                drawMissionRules.SetSelected(this.MenuTree.Selection.SelectedValue);
-                break;
+        Current.DrawToolbar();
+        EditorGUILayout.Space();
 
-            case ManagerState.spaceRules:
-                drawSpaceRules.SetSelected(this.MenuTree.Selection.SelectedValue);
-                break;
+        EditorGUILayout.BeginHorizontal();
+        EditorGUILayout.BeginVertical(GUILayout.Width(MenuWidth));
+        Current.DrawMenu();
+        EditorGUILayout.EndVertical();
 
-            default:
-                break;
-        }
-
-        DrawEditor((int)managerState);
-    }
-
-    protected override IEnumerable<object> GetTargets()
-    {
-        List<object> targets = new List<object>();
-        targets.Add(drawMissionRules);
-        targets.Add(drawSpaceRules);
-        targets.Add(base.GetTarget());
-
-        enumIndex = targets.Count - 1;
-
-        return targets;
-    }
-
-    protected override void DrawMenu()
-    {
-        switch (managerState)
-        {
-            case ManagerState.missionRules:
-            case ManagerState.spaceRules:
-                base.DrawMenu();
-                break;
-
-            default:
-                break;
-        }
-    }
-
-    protected override OdinMenuTree BuildMenuTree()
-    {
-        OdinMenuTree tree = new OdinMenuTree();
-
-        switch (managerState)
-        {
-            case ManagerState.missionRules:
-                tree.AddAllAssetsAtPath("Rules", missionRulesPath, typeof(MissionRuleScriptableObject));
-                tree.SortMenuItemsByName();
-                break;
-
-            case ManagerState.spaceRules:
-                tree.AddAllAssetsAtPath("Rules", spaceRulesPath, typeof(SpaceRuleScriptableObject));
-                tree.SortMenuItemsByName();
-                break;
-
-            default:
-                break;
-        }
-        return tree;
-    }
-
-    private void GetMenusAtPath(OdinMenuTree tree, string path)
-    {
-        string[] directories = Directory.GetDirectories(Application.persistentDataPath);
-
-        foreach (string directory in directories)
-        {
-            OdinMenuTree subtree = new OdinMenuTree();
-            //tree.Add(subtree);
-        }
-
-        //tree.Add
+        EditorGUILayout.BeginVertical();
+        Current.DrawSelectedEditor();
+        EditorGUILayout.EndVertical();
+        EditorGUILayout.EndHorizontal();
     }
 
     public enum ManagerState
@@ -166,147 +89,152 @@ public class TheGameManager : OdinMenuEditorWindow
     }
 }
 
-public class DrawSelected<T> where T : ScriptableObject
+public interface IDrawSelected
 {
-    [InlineEditor(InlineEditorObjectFieldModes.CompletelyHidden)]
+    void DrawToolbar();
+    void DrawMenu();
+    void DrawSelectedEditor();
+}
+
+public class DrawSelected<T> : IDrawSelected where T : ScriptableObject
+{
     public T selected;
 
-    //[LabelWidth(100)]
-    //[HorizontalGroup("CreateNew/Horizontal")]
-    //public string nameForNew; s
+    private readonly string path;
+    private List<T> assets = new List<T>();
+    private Editor cachedEditor;
+    private Vector2 menuScroll;
+    private Vector2 editorScroll;
 
-    private string path;
+    public DrawSelected(string path)
+    {
+        this.path = path.TrimEnd('/');
+    }
 
-    [PropertyOrder(-1)]
-    [ColorFoldoutGroup("CreateNew", 0f, 1f, 0f)]
-    [HorizontalGroup("CreateNew/Horizontal")]
-    [GUIColor(0.7f, 0.7f, 1f)]
-    [Button]
+    /// <summary>Reloads the assets of type T located directly in the rules folder.</summary>
+    public void Refresh()
+    {
+        assets = !AssetDatabase.IsValidFolder(path)
+            ? new List<T>()
+            : AssetDatabase.FindAssets("t:" + typeof(T).Name, new[] { path })
+                .Select(guid => AssetDatabase.GUIDToAssetPath(guid))
+                .Where(p => Path.GetDirectoryName(p)?.Replace('\\', '/') == path)
+                .Select(p => AssetDatabase.LoadAssetAtPath<T>(p))
+                .Where(a => a != null)
+                .OrderBy(a => a.name)
+                .ToList();
+
+        if (selected == null)
+        {
+            DestroyEditor();
+        }
+    }
+
+    public void Dispose()
+    {
+        DestroyEditor();
+    }
+
+    public void DrawToolbar()
+    {
+        EditorGUILayout.BeginHorizontal();
+        GUI.backgroundColor = new Color(0.7f, 0.7f, 1f);
+        if (GUILayout.Button("Create New"))
+        {
+            CreateNew();
+        }
+
+        GUI.backgroundColor = new Color(1f, 0.7f, 0.7f);
+        using (new EditorGUI.DisabledScope(selected == null))
+        {
+            if (GUILayout.Button("Delete Selected"))
+            {
+                DeleteSelected();
+            }
+        }
+        GUI.backgroundColor = Color.white;
+        EditorGUILayout.EndHorizontal();
+    }
+
+    public void DrawMenu()
+    {
+        EditorGUILayout.LabelField("Rules", EditorStyles.boldLabel);
+        menuScroll = EditorGUILayout.BeginScrollView(menuScroll, EditorStyles.helpBox);
+        foreach (T asset in assets)
+        {
+            if (asset == null)
+            {
+                continue;
+            }
+
+            bool isSelected = asset == selected;
+            bool clicked = GUILayout.Toggle(isSelected, asset.name, EditorStyles.toolbarButton);
+            if (clicked && !isSelected)
+            {
+                SetSelected(asset);
+                GUI.FocusControl(null);
+            }
+        }
+        EditorGUILayout.EndScrollView();
+    }
+
+    public void DrawSelectedEditor()
+    {
+        if (selected == null)
+        {
+            EditorGUILayout.HelpBox("Select a rule on the left, or create a new one.", MessageType.Info);
+            return;
+        }
+
+        Editor.CreateCachedEditor(selected, null, ref cachedEditor);
+        editorScroll = EditorGUILayout.BeginScrollView(editorScroll);
+        cachedEditor.OnInspectorGUI();
+        EditorGUILayout.EndScrollView();
+    }
+
     public void CreateNew()
     {
         ScriptableObjectCreator.ShowDialog<T>(path, obj =>
         {
+            Refresh();
+            SetSelected(obj);
         });
     }
 
-    [HorizontalGroup("CreateNew/Horizontal")]
-    [GUIColor(1f, 0.7f, 0.7f)]
-    [Button]
     public void DeleteSelected()
     {
-        if (selected != null)
+        if (selected == null)
         {
-            string _path = AssetDatabase.GetAssetPath(selected);
-            AssetDatabase.DeleteAsset(_path);
-            AssetDatabase.SaveAssets();
+            return;
         }
+
+        string assetPath = AssetDatabase.GetAssetPath(selected);
+        if (!EditorUtility.DisplayDialog("Delete rule", $"Delete '{assetPath}'?", "Delete", "Cancel"))
+        {
+            return;
+        }
+
+        selected = null;
+        DestroyEditor();
+        AssetDatabase.DeleteAsset(assetPath);
+        AssetDatabase.SaveAssets();
+        Refresh();
     }
 
     public void SetSelected(object item)
     {
-        var attempt = item as T;
-        if (attempt != null)
-            this.selected = attempt;
-    }
-
-    public void SetPath(string path)
-    {
-        this.path = path;
-    }
-}
-
-public class DrawSceneObject<T> where T : MonoBehaviour
-{
-    [Title("Univese Creator")]
-    [ShowIf("@myObject != null")]
-    [InlineEditor(InlineEditorObjectFieldModes.CompletelyHidden)]
-    public T myObject;
-
-    public void FindMyObject()
-    {
-        if (myObject == null)
+        if (item is T attempt)
         {
-            myObject = GameObject.FindObjectOfType<T>();
+            selected = attempt;
         }
     }
 
-    [ShowIf("@myObject != null")]
-    [GUIColor(0.7f, 1f, 0.7f)]
-    [ButtonGroup("Top Button", -1000)]
-    public void SelectSceneObject()
+    private void DestroyEditor()
     {
-        if (myObject != null)
-            Selection.activeGameObject = myObject.gameObject;
-    }
-
-    [ShowIf("@myObject != null")]
-    [Button]
-    private void CreateManagerObject()
-    {
-        GameObject newManager = new GameObject();
-        newManager.name = "New " + typeof(T).ToString();
-        myObject = newManager.AddComponent<T>();
-    }
-}
-
-//public class DrawUnit : DrawSelected<UnitScriptableObject>
-//{
-//}
-public class ColorFoldoutGroupAttribute : PropertyGroupAttribute
-{
-    public float R, G, B, A;
-
-    public ColorFoldoutGroupAttribute(string path) : base(path)
-    {
-    }
-
-    public ColorFoldoutGroupAttribute(string path, float r, float g, float b, float a = 1f) : base(path)
-    {
-        this.R = r;
-        this.G = g;
-        this.B = b;
-        this.A = a;
-    }
-
-    protected override void CombineValuesWith(PropertyGroupAttribute other)
-    {
-        var otherAttr = (ColorFoldoutGroupAttribute)other;
-
-        this.R = Math.Max(otherAttr.R, this.R);
-        this.G = Math.Max(otherAttr.G, this.G);
-        this.B = Math.Max(otherAttr.B, this.B);
-        this.A = Math.Max(otherAttr.A, this.A);
-    }
-}
-
-public class ColorFoldoutGroupAttributeDrawer : OdinGroupDrawer<ColorFoldoutGroupAttribute>
-{
-    private LocalPersistentContext<bool> isExpanded;
-
-    protected override void Initialize()
-    {
-        this.isExpanded = this.GetPersistentValue<bool>("ColorFoldoutGroupAttributeDrawer.isExpanded",
-            GeneralDrawerConfig.Instance.ExpandFoldoutByDefault);
-    }
-
-    protected override void DrawPropertyLayout(GUIContent label)
-    {
-        GUIHelper.PushColor(new Color(this.Attribute.R, this.Attribute.G, this.Attribute.B, this.Attribute.A));
-        SirenixEditorGUI.BeginBox();
-        SirenixEditorGUI.BeginBoxHeader();
-        GUIHelper.PopColor();
-
-        this.isExpanded.Value = SirenixEditorGUI.Foldout(this.isExpanded.Value, label);
-        SirenixEditorGUI.EndBoxHeader();
-
-        if (SirenixEditorGUI.BeginFadeGroup(this, this.isExpanded.Value))
+        if (cachedEditor != null)
         {
-            for (int i = 0; i < this.Property.Children.Count; i++)
-            {
-                this.Property.Children[i].Draw();
-            }
+            Object.DestroyImmediate(cachedEditor);
+            cachedEditor = null;
         }
-        SirenixEditorGUI.EndFadeGroup();
-        SirenixEditorGUI.EndBox();
     }
 }

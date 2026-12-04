@@ -7,7 +7,6 @@
     using System.Linq;
     using System.Text;
     using ShapeGrammar;
-    using Sirenix.OdinInspector;
     using Tiles;
     using UnityEditor;
     using UnityEngine;

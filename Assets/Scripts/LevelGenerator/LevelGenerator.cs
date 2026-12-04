@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using ShapeGrammar;
-using Sirenix.OdinInspector;
 using Tiles;
 using UnityEngine;
 using UnityEngine.Profiling;
