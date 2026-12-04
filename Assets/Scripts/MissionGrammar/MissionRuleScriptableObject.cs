@@ -1,5 +1,4 @@
-﻿using Sirenix.OdinInspector;
-using System;
+﻿using System;
 using UnityEngine;
 
 namespace MissionGrammar
@@ -9,14 +8,10 @@ namespace MissionGrammar
     public class MissionRuleScriptableObject : ScriptableObject
     {
         public bool isOriginalRule = true;
-        [Title("Condition")]
-        [HideLabel]
-        [InlineProperty]
+        [Header("Condition")]
         public FlatMissionGraph condition;
 
-        [Title("Result")]
-        [HideLabel]
-        [InlineProperty]
+        [Header("Result")]
         public FlatMissionGraph result;
 
         internal MissionRule GetPlainClass()

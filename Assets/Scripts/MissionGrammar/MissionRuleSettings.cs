@@ -1,5 +1,5 @@
-﻿using Sirenix.OdinInspector;
-using System;
+﻿using System;
+using UnityEngine;
 
 namespace MissionGrammar
 {
@@ -8,7 +8,7 @@ namespace MissionGrammar
     {
         public MissionRuleScriptableObject rule;
         public bool activated;
-        [ShowIf("@activated")]
+        [Tooltip("Only used when the rule is activated.")]
         public int weight = 1;
 
         public MissionRuleSettings(MissionRuleScriptableObject rule, bool activated)
